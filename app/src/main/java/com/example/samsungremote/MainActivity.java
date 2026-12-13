@@ -67,6 +67,15 @@ public class MainActivity extends Activity {
         addRow(root, new String[]{"VOL −","▲","HOME"}, new String[]{"KEY_VOLDOWN","KEY_UP","KEY_HOME"});
         addRow(root, new String[]{"◀","OK","▶"}, new String[]{"KEY_LEFT","KEY_ENTER","KEY_RIGHT"});
         addRow(root, new String[]{"CH −","▼","CH +"}, new String[]{"KEY_CHDOWN","KEY_DOWN","KEY_CHUP"});
+        TextView numberLabel = text("CHANNEL NUMBER",12,0xFF9DA8BA,true);
+        numberLabel.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams numberLabelParams=params(-1,-2);
+        numberLabelParams.topMargin=dp(18);
+        root.addView(numberLabel,numberLabelParams);
+        addRow(root, new String[]{"1","2","3"}, new String[]{"KEY_1","KEY_2","KEY_3"});
+        addRow(root, new String[]{"4","5","6"}, new String[]{"KEY_4","KEY_5","KEY_6"});
+        addRow(root, new String[]{"7","8","9"}, new String[]{"KEY_7","KEY_8","KEY_9"});
+        addCenteredNumber(root);
         addRow(root, new String[]{"MUTE","BACK","MENU"}, new String[]{"KEY_MUTE","KEY_RETURN","KEY_MENU"});
         addRow(root, new String[]{"SOURCE","VOL +","INFO"}, new String[]{"KEY_SOURCE","KEY_VOLUP","KEY_INFO"});
 
@@ -83,6 +92,19 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-1,1); if(i>0) bp.leftMargin=dp(8); row.addView(b,bp);
             b.setOnClickListener(v -> sendKey(key));
         }
+    }
+
+    private void addCenteredNumber(LinearLayout root) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rp=params(-1,dp(62));
+        rp.topMargin=dp(8);
+        root.addView(row,rp);
+        row.addView(new View(this),new LinearLayout.LayoutParams(0,-1,1));
+        Button zero=button("0");
+        row.addView(zero,new LinearLayout.LayoutParams(0,-1,1));
+        row.addView(new View(this),new LinearLayout.LayoutParams(0,-1,1));
+        zero.setOnClickListener(v -> sendKey("KEY_0"));
     }
 
     private void connect() {

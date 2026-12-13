@@ -20,7 +20,7 @@ A GitHub Actions workflow is included (`Actions` → `Build Samsung TV Remote AP
 2. On the TV, find its IP under Settings → Network → Network Status.
 3. Enter that IP in the app and tap Connect.
 4. Approve the remote-access prompt on the TV with the original remote.
-5. Use the buttons. The app stores the pairing token on the phone.
+5. Use the buttons, including the 0–9 channel keypad to enter channel numbers directly. The app stores the pairing token on the phone.
 
 ## Notes
 
