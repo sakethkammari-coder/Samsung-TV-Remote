@@ -26,8 +26,12 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private String token = "";
     private final String appName = "Realme6SamsungRemote";
-    private GridLayout numberPad;
+    private LinearLayout numberPad;
     private Button numberToggle;
+    private volatile String youtubeAppId = "";
+    private volatile String hotstarAppId = "";
+    private volatile int youtubeAppType = 2;
+    private volatile int hotstarAppType = 2;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -83,20 +87,18 @@ public class MainActivity extends Activity {
         Button playPause=button("⏯  PLAY / PAUSE");
         addFullWidthButton(root,playPause,dp(40),4);
         playPause.setOnClickListener(v->sendKey("KEY_PLAYPAUSE"));
-        addRow(root,new String[]{"YouTube","JioHotstar"},new String[]{"KEY_YOUTUBE","KEY_APP1"});
+        addAppRow(root);
 
         numberToggle=button("123  SHOW NUMBER KEYS");
         addFullWidthButton(root,numberToggle,dp(40),4);
-        numberPad=new GridLayout(this);
-        numberPad.setColumnCount(3);
+        numberPad=new LinearLayout(this);
+        numberPad.setOrientation(LinearLayout.VERTICAL);
         numberPad.setVisibility(View.GONE);
         LinearLayout.LayoutParams keypadParams=params(-1,-2); keypadParams.topMargin=dp(2); root.addView(numberPad,keypadParams);
-        for(int number=1;number<=9;number++) addNumberButton(number,numberPad);
-        View leftSpacer=new View(this);
-        numberPad.addView(leftSpacer,new GridLayout.LayoutParams(GridLayout.spec(3),GridLayout.spec(0,1f)));
-        addNumberButton(0,numberPad);
-        View rightSpacer=new View(this);
-        numberPad.addView(rightSpacer,new GridLayout.LayoutParams(GridLayout.spec(3),GridLayout.spec(2,1f)));
+        addNumberRow(numberPad,new int[]{1,2,3});
+        addNumberRow(numberPad,new int[]{4,5,6});
+        addNumberRow(numberPad,new int[]{7,8,9});
+        addNumberRow(numberPad,new int[]{-1,0,-1});
         numberToggle.setOnClickListener(v->{
             boolean show=numberPad.getVisibility()!=View.VISIBLE;
             numberPad.setVisibility(show?View.VISIBLE:View.GONE);
@@ -122,15 +124,98 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void addNumberButton(int number,GridLayout grid) {
-        Button digit=button(String.valueOf(number));
-        int row=number==0?3:(number-1)/3;
-        int column=number==0?1:(number-1)%3;
-        GridLayout.LayoutParams p=new GridLayout.LayoutParams(
-                GridLayout.spec(row),GridLayout.spec(column,1f));
-        p.width=0; p.height=dp(38); p.setMargins(dp(2),dp(2),dp(2),dp(2));
-        grid.addView(digit,p);
-        digit.setOnClickListener(v->sendKey("KEY_"+number));
+    private void addNumberRow(LinearLayout keypad,int[] numbers) {
+        LinearLayout row=new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowParams=params(-1,dp(38));
+        rowParams.topMargin=dp(4);
+        keypad.addView(row,rowParams);
+        for(int i=0;i<numbers.length;i++) {
+            int number=numbers[i];
+            View key;
+            if(number<0) {
+                key=new View(this);
+            } else {
+                Button digit=button(String.valueOf(number));
+                digit.setOnClickListener(v->sendKey("KEY_"+number));
+                key=digit;
+            }
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);
+            if(i>0) p.leftMargin=dp(6);
+            row.addView(key,p);
+        }
+    }
+
+    private void addAppRow(LinearLayout root) {
+        LinearLayout row=new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowParams=params(-1,dp(40));
+        rowParams.topMargin=dp(4);
+        root.addView(row,rowParams);
+        Button youtube=button("YouTube");
+        Button hotstar=button("JioHotstar");
+        row.addView(youtube,new LinearLayout.LayoutParams(0,-1,1));
+        LinearLayout.LayoutParams hotstarParams=new LinearLayout.LayoutParams(0,-1,1);
+        hotstarParams.leftMargin=dp(6);
+        row.addView(hotstar,hotstarParams);
+        youtube.setOnClickListener(v->openApp(youtubeAppId,youtubeAppType,"KEY_YOUTUBE"));
+        hotstar.setOnClickListener(v->openApp(hotstarAppId,hotstarAppType,"KEY_APP1"));
+    }
+
+    private void openApp(String appId,int appType,String fallbackKey) {
+        if(socket==null) { setStatus("Connect to your TV first",0xFFFFC857); return; }
+        if(appId.isEmpty()) { sendKey(fallbackKey); return; }
+        try {
+            JSONObject data=new JSONObject();
+            data.put("appId",appId);
+            data.put("action_type",appType==4?"NATIVE_LAUNCH":"DEEP_LINK");
+            JSONObject params=new JSONObject();
+            params.put("event","ed.apps.launch");
+            params.put("to","host");
+            params.put("data",data);
+            JSONObject payload=new JSONObject();
+            payload.put("method","ms.channel.emit");
+            payload.put("params",params);
+            if(!socket.send(payload.toString())) setStatus("Not connected — reconnect",0xFFFF7777);
+        } catch(Exception e) { setStatus("Could not open app",0xFFFF7777); }
+    }
+
+    private void requestInstalledApps(WebSocket ws) {
+        try {
+            JSONObject params=new JSONObject();
+            params.put("event","ed.installedApp.get");
+            params.put("to","host");
+            params.put("data","");
+            JSONObject payload=new JSONObject();
+            payload.put("method","ms.channel.emit");
+            payload.put("params",params);
+            ws.send(payload.toString());
+        } catch(Exception e) {
+            runOnUiThread(()->setStatus("Could not load TV apps",0xFFFF7777));
+        }
+    }
+
+    private void readInstalledApps(JSONObject message) {
+        JSONObject data=message.optJSONObject("data");
+        if(data==null) return;
+        org.json.JSONArray apps=data.optJSONArray("data");
+        if(apps==null) return;
+        for(int i=0;i<apps.length();i++) {
+            JSONObject app=apps.optJSONObject(i);
+            if(app==null) continue;
+            String name=app.optString("name","").toLowerCase(java.util.Locale.ROOT);
+            String id=app.optString("appId","");
+            int type=app.optInt("app_type",app.optInt("appType",2));
+            if(id.isEmpty()) continue;
+            if(name.contains("youtube")) {
+                youtubeAppId=id;
+                youtubeAppType=type;
+            }
+            if(name.contains("hotstar")) {
+                hotstarAppId=id;
+                hotstarAppType=type;
+            }
+        }
     }
 
     private void addFullWidthButton(LinearLayout root,Button button,int height,int topMargin) {
@@ -149,10 +234,17 @@ public class MainActivity extends Activity {
             setStatus(token.isEmpty()?"First connection: approve the TV prompt":"Connecting with saved pairing…",0xFFFFC857);
             Request request=new Request.Builder().url(url).build();
             socket=client.newWebSocket(request,new WebSocketListener(){
-                @Override public void onOpen(WebSocket ws, Response response) { runOnUiThread(()->setStatus("Connected to Samsung TV",0xFF6DE0A5)); }
+                @Override public void onOpen(WebSocket ws, Response response) {
+                    youtubeAppId="";
+                    hotstarAppId="";
+                    requestInstalledApps(ws);
+                    runOnUiThread(()->setStatus("Connected to Samsung TV",0xFF6DE0A5));
+                }
                 @Override public void onMessage(WebSocket ws,String message) {
                     try {
-                        JSONObject obj=new JSONObject(message); JSONObject data=obj.optJSONObject("data");
+                        JSONObject obj=new JSONObject(message);
+                        readInstalledApps(obj);
+                        JSONObject data=obj.optJSONObject("data");
                         if(data!=null) {
                             String received=data.optString("token", "");
                             if(!received.isEmpty() && !received.equals("null")) {

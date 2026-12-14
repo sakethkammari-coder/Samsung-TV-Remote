@@ -22,7 +22,7 @@ A GitHub Actions workflow is included (`Actions` → `Build Samsung TV Remote AP
 4. Approve the remote-access prompt on the TV with the original remote.
 5. Use the remote controls. The app saves the pairing token on the phone and reuses it when connecting on another network. The TV can still require approval again if its firmware invalidates or restricts that pairing.
 
-The compact layout includes play/pause, YouTube, and a JioHotstar button. JioHotstar uses the TV's `APP1` shortcut key, so it opens JioHotstar only on models where that shortcut is mapped to the app. Tap **123 Show Number Keys** to expand the 0–9 keypad.
+The compact layout includes play/pause, YouTube, and JioHotstar buttons. After connecting, the app requests the TV's installed-app list and launches YouTube or JioHotstar by the app ID reported by the TV. If the TV does not provide that list, the buttons fall back to `KEY_YOUTUBE` and `KEY_APP1`; JioHotstar then opens only on models where `APP1` is mapped to it. Tap **123 Show Number Keys** to expand the 0–9 keypad.
 
 ## Notes
 
